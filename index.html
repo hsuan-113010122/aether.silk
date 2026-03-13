@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AÉTHER & SILK | 高定香氛</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Inter:wght@300;400;600&family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Iconify -->
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Cinzel', 'serif'],
+                        tc: ['Noto Serif TC', 'serif'],
+                    },
+                    colors: {
+                        ivory: '#F9F8F6',     /* 亮色系主背景 */
+                        ink: '#1A1A1A',       /* 深邃墨黑字體 */
+                        champagne: '#C5A059', /* 優雅香檳金 */
+                        ash: '#807D78',       /* 質感灰 */
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        /* Base Resets & Custom Cursor */
+        body, html {
+            background-color: #F9F8F6;
+            color: #1A1A1A;
+            cursor: none; 
+            overflow-x: hidden;
+        }
+
+        ::selection {
+            background: #C5A059;
+            color: #fff;
+        }
+
+        /* 強制隱藏所有預設游標，避免滑到按鈕時系統游標跑出來打架 */
+        *, *::before, *::after {
+            cursor: none !important;
+        }
+
+        /* Custom Cursor - 移除 Buggy 的 mix-blend-mode，改用物理防禦 */
+        .cursor-dot,
+        .cursor-outline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            z-index: 999999; /* z-index 開到最大 */
+            pointer-events: none;
+        }
+
+        .cursor-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #C5A059; /* 香檳金，自帶貴氣 */
+            box-shadow: 0 0 4px rgba(0,0,0,0.4); /* 加上陰影，白底黑底都不怕 */
+        }
+
+        .cursor-outline {
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(197, 160, 89, 0.6); /* 香檳金外圈 */
+            background-color: rgba(255, 255, 255, 0.05); 
+            backdrop-filter: blur(3px); /* 加毛玻璃特效，滑到哪都凸顯 */
+            transition: width 0.2s, height 0.2s, background-color 0.2s;
+        }
+
+        /* Global Noise Texture */
+        .noise-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0.06;
+            mix-blend-mode: multiply; /* 亮色系用 multiply 效果更好 */
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Vertical Guide Lines */
+        .guide-lines {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 0;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+        }
+        .guide-line {
+            border-right: 1px solid rgba(26, 26, 26, 0.05); /* 淺色參考線 */
+            height: 100%;
+        }
+
+        /* Liquid Preloader */
+        .preloader {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #F9F8F6;
+            z-index: 10000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        
+        .liquid-wipe {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #C5A059;
+            z-index: 9999;
+            transform: scaleY(0);
+            transform-origin: bottom;
+        }
+
+        /* 4-Column Clip Reveal */
+        .col-clip {
+            clip-path: polygon(0 0, 100% 0, 100% 0, 0 0);
+            will-change: clip-path, transform;
+        }
+
+        /* Image Hover & Physics */
+        .img-wrapper {
+            overflow: hidden;
+            border-radius: 8px; 
+        }
+        .img-wrapper img {
+            transition: transform 1.2s cubic-bezier(0.19, 1, 0.22, 1);
+            will-change: transform;
+        }
+        .img-wrapper:hover img {
+            transform: scale(1.08) rotate(1deg);
+        }
+        
+        /* Smooth text reveal */
+        .reveal-text {
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+        }
+
+        /* RWD adjustments */
+        @media (max-width: 768px) {
+            .guide-lines { grid-template-columns: repeat(2, 1fr); }
+            .hero-grid { grid-template-columns: 1fr; height: auto; }
+            .col-clip { clip-path: inset(0 0 0 0); margin-bottom: 2px; height: 25vh; }
+            body { cursor: auto; }
+            .cursor-dot, .cursor-outline { display: none; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+
+    <!-- Global Noise -->
+    <div class="noise-overlay"></div>
+
+    <!-- Vertical Guide Lines -->
+    <div class="guide-lines hidden md:grid">
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+        <div class="guide-line border-none"></div>
+    </div>
+
+    <!-- Preloader & Liquid Wipe -->
+    <div class="liquid-wipe"></div>
+    <div class="preloader">
+        <h1 class="font-serif text-3xl md:text-5xl tracking-[0.3em] text-ink">AÉTHER & SILK</h1>
+        <div class="mt-4 text-xs font-sans tracking-widest text-ash uppercase">Extracting the invisible</div>
+        <div class="w-48 h-px bg-ink/10 mt-8 relative overflow-hidden">
+            <div class="absolute top-0 left-0 h-full bg-ink w-full transform -translate-x-full loader-bar"></div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <!-- 使用 mix-blend-difference 搭配白字，在亮色背景會反轉成極深色，在圖片上會變白，非常高級 -->
+    <nav class="fixed w-full top-0 z-50 mix-blend-difference px-6 py-8 flex justify-between items-center text-white">
+        <div class="font-serif text-xl tracking-[0.2em] font-bold">A&S.</div>
+        <div class="hidden md:flex gap-12 text-xs font-sans tracking-widest uppercase">
+            <a href="#philosophy" class="hover-trigger hover:opacity-70 transition-opacity">Philosophy</a>
+            <a href="#collection" class="hover-trigger hover:opacity-70 transition-opacity">Collection</a>
+            <a href="#atelier" class="hover-trigger hover:opacity-70 transition-opacity">Atelier</a>
+        </div>
+        <button class="hover-trigger flex flex-col gap-1.5 z-50">
+            <span class="w-8 h-px bg-white block"></span>
+            <span class="w-6 h-px bg-white block ml-auto"></span>
+        </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main data-scroll-container>
+        
+        <!-- Hero Section: 4-Column Clip -->
+        <section class="relative h-screen w-full flex flex-col justify-end pb-12 pt-24 hero-grid md:grid md:grid-cols-4 gap-1 px-4 z-10">
+            <!-- Col 1 (修正 overflow 穿幫：圖片拉長130%並往上提15%) -->
+            <div class="col-clip relative h-full rounded-lg overflow-hidden bg-white">
+                <img src="https://images.unsplash.com/photo-1616406432452-07bc5938759d?q=80&w=800&auto=format&fit=crop" class="absolute -top-[15%] left-0 w-full h-[130%] object-cover parallax-img" alt="">
+                <div class="absolute inset-0 bg-black/10"></div>
+                <div class="absolute bottom-6 left-6 text-xs font-sans tracking-widest text-white/90">01 / ESSENCE</div>
+            </div>
+            <!-- Col 2 -->
+            <div class="col-clip relative h-full rounded-lg overflow-hidden bg-white">
+                <img src="https://images.unsplash.com/photo-1585386959984-a4155224a1ad?q=80&w=800&auto=format&fit=crop" class="absolute -top-[15%] left-0 w-full h-[130%] object-cover parallax-img" alt="">
+                <div class="absolute inset-0 bg-black/10"></div>
+                <div class="absolute bottom-6 left-6 text-xs font-sans tracking-widest text-white/90">02 / ALCHEMY</div>
+            </div>
+            <!-- Col 3 -->
+            <div class="col-clip relative h-full rounded-lg overflow-hidden bg-white">
+                <img src="https://images.unsplash.com/photo-1600185365483-26d7a4cc7519?q=80&w=800&auto=format&fit=crop" class="absolute -top-[15%] left-0 w-full h-[130%] object-cover parallax-img" alt="">
+                <div class="absolute inset-0 bg-black/10"></div>
+                <div class="absolute bottom-6 left-6 text-xs font-sans tracking-widest text-white/90">03 / TEXTURE</div>
+            </div>
+            <!-- Col 4 -->
+            <div class="col-clip relative h-full rounded-lg overflow-hidden bg-white">
+                <img src="https://images.unsplash.com/photo-1629198688000-71f23e745b6e?q=80&w=800&auto=format&fit=crop" class="absolute -top-[15%] left-0 w-full h-[130%] object-cover parallax-img" alt="">
+                <div class="absolute inset-0 bg-black/10"></div>
+                <div class="absolute bottom-6 left-6 text-xs font-sans tracking-widest text-white/90">04 / AURA</div>
+            </div>
+
+            <!-- Hero Typography overlay -->
+            <div class="absolute inset-0 pointer-events-none flex flex-col justify-center items-center z-20 mix-blend-difference">
+                <div class="overflow-hidden">
+                    <h1 class="hero-title text-6xl md:text-9xl font-serif text-white tracking-widest text-center leading-none transform translate-y-full">
+                        AÉTHER<br>& SILK
+                    </h1>
+                </div>
+                <div class="overflow-hidden mt-6">
+                    <p class="hero-subtitle text-sm md:text-lg font-tc tracking-[0.5em] text-white/90 transform translate-y-full">
+                        隱形的建築・嗅覺的煉金術
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Brand Partners / Marquee -->
+        <section class="py-16 border-y border-ink/10 relative z-10 bg-ivory overflow-hidden flex items-center">
+            <div class="absolute left-6 text-xs font-sans text-ash uppercase tracking-widest z-20 bg-ivory py-2 pr-4 hidden md:block">
+                Curated Alongside
+            </div>
+            <div class="marquee flex whitespace-nowrap opacity-40 text-ink">
+                <div class="marquee-track flex gap-24 items-center px-12">
+                    <iconify-icon icon="simple-icons:chanel" width="40"></iconify-icon>
+                    <iconify-icon icon="simple-icons:dior" width="60"></iconify-icon>
+                    <iconify-icon icon="simple-icons:hermes" width="60"></iconify-icon>
+                    <iconify-icon icon="simple-icons:lvmh" width="50"></iconify-icon>
+                    <iconify-icon icon="simple-icons:vogue" width="70"></iconify-icon>
+                    
+                    <iconify-icon icon="simple-icons:chanel" width="40"></iconify-icon>
+                    <iconify-icon icon="simple-icons:dior" width="60"></iconify-icon>
+                    <iconify-icon icon="simple-icons:hermes" width="60"></iconify-icon>
+                    <iconify-icon icon="simple-icons:lvmh" width="50"></iconify-icon>
+                    <iconify-icon icon="simple-icons:vogue" width="70"></iconify-icon>
+                </div>
+            </div>
+        </section>
+
+        <!-- Philosophy / Core Values -->
+        <section id="philosophy" class="py-32 px-6 md:px-0 relative z-10 bg-ivory">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-24 items-center">
+                <div class="space-y-16 pl-0 md:pl-12">
+                    <div>
+                        <div class="text-champagne font-sans text-sm tracking-widest mb-4">01. 嗅覺的煉金術</div>
+                        <h2 class="text-3xl md:text-4xl font-tc font-light leading-snug tracking-wider mb-6 text-reveal text-ink">
+                            萃取自世界盡頭的<br>珍稀記憶。
+                        </h2>
+                        <p class="text-ash font-sans text-sm leading-relaxed max-w-md">
+                            每一滴 AÉTHER 都來自未被污染的高山與深海，我們不製造香水，我們提煉時間。
+                        </p>
+                    </div>
+                    <div>
+                        <div class="text-champagne font-sans text-sm tracking-widest mb-4">02. 隱形的建築</div>
+                        <h2 class="text-3xl md:text-4xl font-tc font-light leading-snug tracking-wider mb-6 text-reveal text-ink">
+                            用氣味，為你搭建<br>靈魂的庇護所。
+                        </h2>
+                        <p class="text-ash font-sans text-sm leading-relaxed max-w-md">
+                            香氣是空間的延伸。穿上它的瞬間，你便走進了一座無形的宏偉大教堂。
+                        </p>
+                    </div>
+                    <div>
+                        <div class="text-champagne font-sans text-sm tracking-widest mb-4">03. 永恆的共鳴</div>
+                        <h2 class="text-3xl md:text-4xl font-tc font-light leading-snug tracking-wider mb-6 text-reveal text-ink">
+                            不迎合時代，<br>只創造經典。
+                        </h2>
+                        <p class="text-ash font-sans text-sm leading-relaxed max-w-md">
+                            我們拒絕速食的美感，致力於讓每款香氛在你的肌膚上，留下不可磨滅的專屬印記。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Liquid/Fluid Image Showcase (修復穿幫) -->
+                <div class="relative h-[80vh] w-full img-wrapper parallax-container rounded-2xl overflow-hidden shadow-2xl">
+                    <img src="https://images.unsplash.com/photo-1556228578-0d85b1a4d571?q=80&w=1000&auto=format&fit=crop" alt="" class="w-full h-[130%] object-cover absolute -top-[15%] parallax-inner">
+                </div>
+            </div>
+        </section>
+
+        <!-- Collection Showcase -->
+        <section id="collection" class="py-32 relative z-10 border-t border-ink/5 bg-white">
+            <div class="text-center mb-24">
+                <span class="font-sans text-xs tracking-[0.3em] text-champagne uppercase">The Archive</span>
+                <h2 class="text-5xl md:text-7xl font-serif mt-6 tracking-widest text-ink">SIGNATURE</h2>
+            </div>
+
+            <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-12">
+                <!-- Item 1 -->
+                <div class="group cursor-pointer hover-trigger">
+                    <div class="img-wrapper h-[60vh] relative rounded-xl overflow-hidden mb-8 shadow-lg">
+                        <img src="https://images.unsplash.com/photo-1523293115678-d29062e08cba?q=80&w=600&auto=format&fit=crop" class="w-full h-full object-cover" alt="">
+                        <div class="absolute inset-0 bg-white/0 group-hover:bg-white/20 transition-colors duration-500"></div>
+                        <!-- View button reveal on hover -->
+                        <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                            <span class="bg-white/60 backdrop-blur-md text-ink font-sans text-xs tracking-widest px-6 py-3 rounded-full border border-ink/10">DISCOVER</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <h3 class="font-serif text-2xl tracking-wider mb-2 text-ink">MIDNIGHT OUD</h3>
+                            <p class="font-tc text-sm text-ash font-light">沉香木 / 黑玫瑰 / 廣藿香</p>
+                        </div>
+                        <span class="font-sans text-sm tracking-widest text-ink">$280</span>
+                    </div>
+                </div>
+
+                <!-- Item 2 (Offset) -->
+                <div class="group cursor-pointer hover-trigger md:mt-24">
+                    <div class="img-wrapper h-[60vh] relative rounded-xl overflow-hidden mb-8 shadow-lg">
+                        <img src="https://images.unsplash.com/photo-1587496679742-bad502958fbf?q=80&w=600&auto=format&fit=crop" class="w-full h-full object-cover" alt="">
+                        <div class="absolute inset-0 bg-white/0 group-hover:bg-white/20 transition-colors duration-500"></div>
+                        <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                            <span class="bg-white/60 backdrop-blur-md text-ink font-sans text-xs tracking-widest px-6 py-3 rounded-full border border-ink/10">DISCOVER</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <h3 class="font-serif text-2xl tracking-wider mb-2 text-ink">WHITE VETIVER</h3>
+                            <p class="font-tc text-sm text-ash font-light">白香根草 / 佛手柑 / 麝香</p>
+                        </div>
+                        <span class="font-sans text-sm tracking-widest text-ink">$240</span>
+                    </div>
+                </div>
+
+                <!-- Item 3 -->
+                <div class="group cursor-pointer hover-trigger">
+                    <div class="img-wrapper h-[60vh] relative rounded-xl overflow-hidden mb-8 shadow-lg">
+                        <img src="https://images.unsplash.com/photo-1608528577891-b2edcfb67272?q=80&w=600&auto=format&fit=crop" class="w-full h-full object-cover" alt="">
+                        <div class="absolute inset-0 bg-white/0 group-hover:bg-white/20 transition-colors duration-500"></div>
+                        <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                            <span class="bg-white/60 backdrop-blur-md text-ink font-sans text-xs tracking-widest px-6 py-3 rounded-full border border-ink/10">DISCOVER</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <h3 class="font-serif text-2xl tracking-wider mb-2 text-ink">AMBER ILLUSION</h3>
+                            <p class="font-tc text-sm text-ash font-light">龍涎香 / 鳶尾花 / 焚香</p>
+                        </div>
+                        <span class="font-sans text-sm tracking-widest text-ink">$320</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA Section -->
+        <section class="py-40 relative z-10 overflow-hidden flex items-center justify-center">
+            <!-- Background Liquid Texture (修復穿幫) -->
+            <img src="https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=1920&auto=format&fit=crop" class="absolute -top-[15%] left-0 w-full h-[130%] object-cover opacity-10 parallax-img" alt="">
+            <div class="absolute inset-0 bg-gradient-to-b from-white via-transparent to-ivory"></div>
+            
+            <div class="relative z-20 text-center flex flex-col items-center">
+                <iconify-icon icon="solar:star-fall-minimalistic-linear" class="text-champagne text-4xl mb-8"></iconify-icon>
+                <h2 class="text-4xl md:text-7xl font-serif tracking-widest mb-8 text-ink">AWAKEN YOUR SENSE</h2>
+                <a href="#" class="hover-trigger relative inline-flex items-center justify-center px-12 py-5 font-sans tracking-widest text-sm uppercase text-white bg-ink rounded-full overflow-hidden group">
+                    <span class="relative z-10 transition-colors duration-300">Discover The Essence</span>
+                    <div class="absolute inset-0 w-full h-full bg-champagne transform scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500 ease-out"></div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="py-12 border-t border-ink/10 relative z-10 bg-ivory px-6">
+            <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="font-serif text-2xl tracking-[0.2em] text-ink">A&S.</div>
+                <div class="flex gap-8 text-xs font-sans tracking-widest uppercase text-ash">
+                    <a href="#" class="hover-trigger hover:text-ink transition-colors">Instagram</a>
+                    <a href="#" class="hover-trigger hover:text-ink transition-colors">Boutiques</a>
+                    <a href="#" class="hover-trigger hover:text-ink transition-colors">Legal</a>
+                </div>
+                <div class="text-xs font-sans text-ink/40 tracking-widest">
+                    &copy; 2026 AÉTHER & SILK.
+                </div>
+            </div>
+        </footer>
+
+    </main>
+
+    <script>
+        // Initialize GSAP & ScrollTrigger
+        gsap.registerPlugin(ScrollTrigger);
+
+        // -- 1. Custom Cursor Logic --
+        const cursorDot = document.querySelector('.cursor-dot');
+        const cursorOutline = document.querySelector('.cursor-outline');
+        const hoverTriggers = document.querySelectorAll('.hover-trigger, a, button');
+
+        if(window.innerWidth > 768) {
+            let mouseX = window.innerWidth / 2;
+            let mouseY = window.innerHeight / 2;
+            
+            window.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                
+                gsap.set(cursorDot, { x: mouseX, y: mouseY });
+                gsap.to(cursorOutline, { x: mouseX, y: mouseY, duration: 0.15, ease: "power2.out" });
+            });
+
+            hoverTriggers.forEach(trigger => {
+                trigger.addEventListener('mouseenter', () => {
+                    gsap.to(cursorOutline, { scale: 1.8, backgroundColor: "rgba(197, 160, 89, 0.2)", duration: 0.3 });
+                });
+                trigger.addEventListener('mouseleave', () => {
+                    gsap.to(cursorOutline, { scale: 1, backgroundColor: "rgba(255, 255, 255, 0.05)", duration: 0.3 });
+                });
+            });
+        }
+
+        // -- 2. Loader & Liquid Wipe Transition --
+        window.addEventListener('load', () => {
+            const tl = gsap.timeline();
+
+            tl.to('.loader-bar', { x: '0%', duration: 1.5, ease: "expo.inOut" })
+              .to('.liquid-wipe', { scaleY: 1, duration: 0.8, ease: "power4.inOut" })
+              .set('.preloader', { display: 'none' })
+              .to('.liquid-wipe', { scaleY: 0, transformOrigin: 'top', duration: 0.8, ease: "power4.inOut" })
+              .fromTo('.col-clip', 
+                { clipPath: 'polygon(0 0, 100% 0, 100% 0, 0 0)' }, 
+                { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', duration: 1.2, stagger: 0.1, ease: "expo.out" }, "-=0.4")
+              .to('.hero-title', { y: '0%', duration: 1, ease: "power3.out" }, "-=1")
+              .to('.hero-subtitle', { y: '0%', duration: 1, ease: "power3.out" }, "-=0.8");
+        });
+
+        // -- 3. Marquee Animation --
+        gsap.to('.marquee-track', {
+            xPercent: -50,
+            ease: "none",
+            duration: 20,
+            repeat: -1
+        });
+
+        // -- 4. Scroll Animations (Parallax & Reveals) --
+        // 修正後的 Parallax：yPercent 設為 15，圖片本身高度 130% 並上提 15%，完美無縫
+        gsap.utils.toArray('.parallax-img').forEach(img => {
+            gsap.to(img, {
+                yPercent: 15,
+                ease: "none",
+                scrollTrigger: {
+                    trigger: img.parentElement,
+                    start: "top bottom",
+                    end: "bottom top",
+                    scrub: true
+                }
+            });
+        });
+
+        gsap.utils.toArray('.text-reveal').forEach(text => {
+            gsap.from(text, {
+                y: 50,
+                opacity: 0,
+                duration: 1,
+                ease: "power3.out",
+                scrollTrigger: {
+                    trigger: text,
+                    start: "top 85%",
+                }
+            });
+        });
+
+        gsap.to('.parallax-inner', {
+            yPercent: 15,
+            ease: "none",
+            scrollTrigger: {
+                trigger: '.parallax-container',
+                start: "top bottom",
+                end: "bottom top",
+                scrub: true
+            }
+        });
+
+    </script>
+</body>
+</html>
